@@ -9,6 +9,7 @@ import { EVENT_KEY, openOutside, track, useLiff } from '@/lib/useLiff';
 
 type Job = {
   id: string;
+  imageUrl: string | null;
   company: string;
   genre: string;
   title: string;
@@ -168,6 +169,10 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
 
         {job && (
           <article className="stack job-detail">
+            {job.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={job.imageUrl} alt={`${job.company}の求人の写真`} className="job-detail-image" decoding="async" />
+            )}
             <div>
               <div className="job-meta">
                 <span className="badge">{job.genre}</span>

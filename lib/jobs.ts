@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type JobCard = {
   id: string;
+  imageUrl: string | null; // 求人の画像（横長16:9）。無ければ null
   company: string;
   title: string;
   location: string;
@@ -29,8 +30,15 @@ export type JobDetail = JobCard & {
   expires_at: string | null;
 };
 
+// 求人の画像（スポンサーサイトと同じ形のものだけ表示する）
+const IMAGE_PATH = /^jobs\/[0-9a-f-]{36}\/[0-9a-f]{16}\.(jpg|png|webp)$/;
+function imageUrl(path: unknown): string | null {
+  if (typeof path !== 'string' || !IMAGE_PATH.test(path)) return null;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/sponsor-logos/${path}`;
+}
+
 const PUBLIC_COLS =
-  'id, sponsor_id, genre_id, title, employment_type, description, location, wage, working_hours, holidays, requirements, age_condition, age_upper_limit, age_reason, apply_method, apply_target, published_at, content_updated_at, expires_at, status';
+  'image_path, id, sponsor_id, genre_id, title, employment_type, description, location, wage, working_hours, holidays, requirements, age_condition, age_upper_limit, age_reason, apply_method, apply_target, published_at, content_updated_at, expires_at, status';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -53,7 +61,7 @@ export async function listOpenJobs(db: SupabaseClient) {
     db.from('job_genres').select('id, name, sort_order').order('sort_order').order('name'),
     db
       .from('job_postings')
-      .select('id, sponsor_id, genre_id, title, location, employment_type, published_at')
+      .select('id, sponsor_id, genre_id, title, location, employment_type, published_at, image_path')
       .eq('status', 'published')
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .order('published_at', { ascending: false }),
@@ -70,6 +78,7 @@ export async function listOpenJobs(db: SupabaseClient) {
         .filter((j) => j.genre_id === g.id)
         .map<JobCard>((j) => ({
           id: j.id as string,
+          imageUrl: imageUrl(j.image_path),
           company: names[j.sponsor_id as string] ?? '',
           title: j.title as string,
           location: j.location as string,
@@ -99,6 +108,7 @@ export async function getJob(db: SupabaseClient, id: string): Promise<{ closed: 
     closed: false,
     job: {
       id: data.id as string,
+      imageUrl: imageUrl(data.image_path),
       company: names[data.sponsor_id as string] ?? '',
       genre: (genre.data?.name as string) ?? '',
       title: data.title as string,
