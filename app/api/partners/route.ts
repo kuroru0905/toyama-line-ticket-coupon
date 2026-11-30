@@ -9,7 +9,7 @@ export async function GET() {
     const partners = await getBannerPartners();
     return NextResponse.json(
       { partners },
-      { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+      { headers: { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' } }
     );
   } catch (err) {
     console.error('/api/partners error:', err);
