@@ -1,0 +1,110 @@
+'use client';
+
+// 求人ページ（LIFF）：公開中の求人をジャンルごとにすべて並べる。求人が0件のジャンルは出さない
+// 求人きっぷのリンク（?e=ライブのID）から開かれたら、そのライブの案内から来たことを記録する（LINEの中でログイン済みのときだけ）
+// LINEの外で開かれても見られる
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { EVENT_KEY, track, useLiff } from '@/lib/useLiff';
+
+type Card = { id: string; company: string; title: string; location: string; employment_type: string };
+type Genre = { id: string; name: string; jobs: Card[] };
+
+const LEGAL_SITE = process.env.NEXT_PUBLIC_SPONSOR_SITE_URL || 'https://toyama-sponsor-hub.vercel.app';
+
+export default function JobsPage() {
+  const liff = useLiff();
+  const [genres, setGenres] = useState<Genre[] | null>(null);
+  const [noticeNo, setNoticeNo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const opened = useRef(false);
+
+  useEffect(() => {
+    fetch('/api/jobs', { cache: 'no-store' })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || '求人を読み込めませんでした');
+        setGenres(j.genres ?? []);
+        setNoticeNo(j.noticeNo ?? null);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : '求人を読み込めませんでした。電波の良いところで開き直してください'));
+  }, []);
+
+  // 求人きっぷから来たか（liff.line.me 経由のクエリは LIFF の初期化後に戻るので、初期化を待って読む）
+  useEffect(() => {
+    if (!liff.ready || opened.current) return;
+    opened.current = true;
+    const e = new URLSearchParams(window.location.search).get('e');
+    if (e && /^[0-9a-f-]{36}$/i.test(e)) {
+      try {
+        sessionStorage.setItem(EVENT_KEY, e);
+      } catch {
+        // 保存できなくても見るのには困らない
+      }
+      track({ type: 'open', eventId: e }, liff.idToken);
+    }
+  }, [liff.ready, liff.idToken]);
+
+  return (
+    <main className="app jobs">
+      <header className="topbar">
+        <h1>求人</h1>
+        <Link href="/settings" className="topbar-link">
+          設定
+        </Link>
+      </header>
+      <div className="stack">
+        <p className="muted" style={{ margin: 0 }}>
+          登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。
+        </p>
+
+        {error && <div className="notice danger">{error}</div>}
+        {genres === null && !error && <p className="empty">読み込んでいます…</p>}
+        {genres && genres.length === 0 && <p className="empty">いま載っている求人はありません。</p>}
+
+        {genres && genres.length > 1 && (
+          <nav className="chips" aria-label="ジャンル">
+            {genres.map((g) => (
+              <a key={g.id} href={`#genre-${g.id}`} className="chip">
+                {g.name}
+                <span className="num">{g.jobs.length}</span>
+              </a>
+            ))}
+          </nav>
+        )}
+
+        {genres?.map((g) => (
+          <section key={g.id} id={`genre-${g.id}`} className="job-genre" aria-labelledby={`h-${g.id}`}>
+            <h2 id={`h-${g.id}`}>{g.name}</h2>
+            <ul className="job-list">
+              {g.jobs.map((j) => (
+                <li key={j.id}>
+                  <Link href={`/jobs/${j.id}`} className="job-card">
+                    <span className="job-company">{j.company}</span>
+                    <span className="job-title">{j.title}</span>
+                    <span className="job-meta">
+                      <span className="badge">{j.employment_type}</span>
+                      <span>{j.location}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <footer className="footer">
+        {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
+        <Link href="/">チケット・クーポンへ</Link>
+        {'　'}
+        <Link href="/settings">求人のお知らせの設定</Link>
+        {'　'}
+        <a href={`${LEGAL_SITE}/privacy`} target="_blank" rel="noopener noreferrer">
+          プライバシーポリシー
+        </a>
+        <div>まちきっぷ｜外山企画</div>
+      </footer>
+    </main>
+  );
+}
