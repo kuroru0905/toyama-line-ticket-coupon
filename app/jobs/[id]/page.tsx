@@ -4,6 +4,7 @@
 // 掲載を終えた求人は「この求人は掲載を終了しました」と出す
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import TabBar from '@/components/TabBar';
 import { EVENT_KEY, openOutside, track, useLiff } from '@/lib/useLiff';
 
 type Job = {
@@ -144,100 +145,103 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
     : [];
 
   return (
-    <main className="app jobs">
-      <div className="back-row">
-        <Link href="/jobs">‹ 求人の一覧へ</Link>
-      </div>
-
-      {error && <div className="notice danger">{error}</div>}
-      {!job && !closed && !error && <p className="empty">読み込んでいます…</p>}
-
-      {closed && (
-        <div className="stack">
-          <div className="notice warn">
-            <strong>この求人は掲載を終了しました</strong>
-            ほかの求人は一覧から見られます。
-          </div>
-          <Link href="/jobs" className="btn secondary">
-            求人の一覧を見る
-          </Link>
+    <>
+      <main className="app jobs">
+        <div className="back-row">
+          <Link href="/jobs">‹ 求人の一覧へ</Link>
         </div>
-      )}
 
-      {job && (
-        <article className="stack job-detail">
-          <div>
-            <div className="job-meta">
-              <span className="badge">{job.genre}</span>
-              <span className="badge">{job.employment_type}</span>
+        {error && <div className="notice danger">{error}</div>}
+        {!job && !closed && !error && <p className="empty">読み込んでいます…</p>}
+
+        {closed && (
+          <div className="stack">
+            <div className="notice warn">
+              <strong>この求人は掲載を終了しました</strong>
+              ほかの求人は一覧から見られます。
             </div>
-            <h1 className="job-detail-title">{job.title}</h1>
-            <div className="job-company">{job.company}</div>
+            <Link href="/jobs" className="btn secondary">
+              求人の一覧を見る
+            </Link>
           </div>
+        )}
 
-          <dl className="job-dl">
-            {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
+        {job && (
+          <article className="stack job-detail">
+            <div>
+              <div className="job-meta">
+                <span className="badge">{job.genre}</span>
+                <span className="badge">{job.employment_type}</span>
               </div>
-            ))}
-          </dl>
+              <h1 className="job-detail-title">{job.title}</h1>
+              <div className="job-company">{job.company}</div>
+            </div>
 
-          <p className="muted" style={{ margin: 0 }}>
-            掲載日 <span className="num">{fmtDate(job.published_at)}</span>／最終更新日 <span className="num">{fmtDate(job.content_updated_at)}</span>／掲載終了日{' '}
-            <span className="num">{fmtDate(job.expires_at)}</span>
-          </p>
-
-          <button type="button" className="btn" onClick={apply}>
-            {APPLY_LABEL[job.apply_method]}
-          </button>
-          <p className="hint" style={{ margin: 0 }}>
-            応募は{job.company}へ直接届きます（まちきっぷには届きません）。
-          </p>
-
-          <div className="report">
-            {reportResult && <div className={`notice ${reportResult.ok ? 'ok' : 'danger'}`}>{reportResult.text}</div>}
-            {!reportOpen ? (
-              <button type="button" className="linkish" onClick={() => setReportOpen(true)}>
-                この求人の内容が違うときは知らせる
-              </button>
-            ) : (
-              <div className="stack report-form">
-                <label htmlFor="report-message">どこが違いましたか</label>
-                <textarea
-                  id="report-message"
-                  rows={4}
-                  maxLength={1000}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="例：給与が実際と違った／この求人はもう募集していなかった"
-                />
-                <label htmlFor="report-contact">
-                  返事がほしいときの連絡先 <span className="muted">（任意・メールアドレスなど）</span>
-                </label>
-                <input id="report-contact" type="text" maxLength={200} value={contact} onChange={(e) => setContact(e.target.value)} />
-                <div aria-hidden style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
-                  <label htmlFor="report-website">ウェブサイト</label>
-                  <input id="report-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+            <dl className="job-dl">
+              {rows.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
                 </div>
-                <button type="button" className="btn secondary" onClick={sendReport} disabled={sending || !message.trim()}>
-                  {sending ? '送っています…' : '運営に知らせる'}
-                </button>
-                <button type="button" className="linkish" onClick={() => setReportOpen(false)}>
-                  やめる
-                </button>
-              </div>
-            )}
-          </div>
-        </article>
-      )}
+              ))}
+            </dl>
 
-      <footer className="footer">
-        {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
-        <Link href="/settings">求人のお知らせの設定</Link>
-        <div>まちきっぷ｜外山企画</div>
-      </footer>
-    </main>
+            <p className="muted" style={{ margin: 0 }}>
+              掲載日 <span className="num">{fmtDate(job.published_at)}</span>／最終更新日 <span className="num">{fmtDate(job.content_updated_at)}</span>／掲載終了日{' '}
+              <span className="num">{fmtDate(job.expires_at)}</span>
+            </p>
+
+            <button type="button" className="btn" onClick={apply}>
+              {APPLY_LABEL[job.apply_method]}
+            </button>
+            <p className="hint" style={{ margin: 0 }}>
+              応募は{job.company}へ直接届きます（まちきっぷには届きません）。
+            </p>
+
+            <div className="report">
+              {reportResult && <div className={`notice ${reportResult.ok ? 'ok' : 'danger'}`}>{reportResult.text}</div>}
+              {!reportOpen ? (
+                <button type="button" className="linkish" onClick={() => setReportOpen(true)}>
+                  この求人の内容が違うときは知らせる
+                </button>
+              ) : (
+                <div className="stack report-form">
+                  <label htmlFor="report-message">どこが違いましたか</label>
+                  <textarea
+                    id="report-message"
+                    rows={4}
+                    maxLength={1000}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    placeholder="例：給与が実際と違った／この求人はもう募集していなかった"
+                  />
+                  <label htmlFor="report-contact">
+                    返事がほしいときの連絡先 <span className="muted">（任意・メールアドレスなど）</span>
+                  </label>
+                  <input id="report-contact" type="text" maxLength={200} value={contact} onChange={(e) => setContact(e.target.value)} />
+                  <div aria-hidden style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
+                    <label htmlFor="report-website">ウェブサイト</label>
+                    <input id="report-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                  </div>
+                  <button type="button" className="btn secondary" onClick={sendReport} disabled={sending || !message.trim()}>
+                    {sending ? '送っています…' : '運営に知らせる'}
+                  </button>
+                  <button type="button" className="linkish" onClick={() => setReportOpen(false)}>
+                    やめる
+                  </button>
+                </div>
+              )}
+            </div>
+          </article>
+        )}
+
+        <footer className="footer">
+          {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
+          <Link href="/settings">求人のお知らせの設定</Link>
+          <div>まちきっぷ｜外山企画</div>
+        </footer>
+      </main>
+      <TabBar active="jobs" />
+    </>
   );
 }
