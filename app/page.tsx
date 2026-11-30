@@ -32,6 +32,7 @@ type LiveEvent = {
   sale_opens_at: string | null;
   entry_opens_at: string;
   entry_closes_at: string;
+  job_delivery_enabled?: boolean; // 求人配信あり（入場後に求人ページをLINEでお知らせする）
 };
 
 type Ticket = {
@@ -513,6 +514,11 @@ export default function HomePage() {
               </div>
             </dl>
             {ev.description && !ticket && <p className="ticket-desc">{ev.description}</p>}
+            {ev.job_delivery_enabled && !cancelled && (
+              <p className="ticket-job-note">
+                求人配信ありのライブです。入場後に、地元企業の求人ページをLINEでお知らせします（<a href="/settings">設定</a>でいつでも止められます）。
+              </p>
+            )}
           </div>
           <div className="perf" />
           <div className="stub">
@@ -677,7 +683,23 @@ export default function HomePage() {
             <span className="mark" aria-hidden />
             {tab === 'tickets' ? 'チケット' : 'クーポン'}
           </h1>
-          {displayName && <span className="who">{displayName} さん</span>}
+          <span className="topbar-right">
+            {displayName && <span className="who">{displayName} さん</span>}
+            <a href="/jobs" className="topbar-link">
+              求人
+            </a>
+            <a href="/settings" className="topbar-link" aria-label="設定">
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
+                <path
+                  d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Zm8.1-2.1.1-1.1-.1-1.1 2-1.6-2-3.4-2.4.9a7.7 7.7 0 0 0-1.9-1.1L15.4 3h-4l-.4 2.7a7.7 7.7 0 0 0-1.9 1.1l-2.4-.9-2 3.4 2 1.6-.1 1.1.1 1.1-2 1.6 2 3.4 2.4-.9c.6.5 1.2.8 1.9 1.1l.4 2.7h4l.4-2.7c.7-.3 1.3-.6 1.9-1.1l2.4.9 2-3.4-2-1.6Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+          </span>
         </header>
 
         <div className="stack swipe-area" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>

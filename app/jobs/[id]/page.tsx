@@ -1,0 +1,230 @@
+'use client';
+
+// 求人の詳細（LIFF）：全項目・掲載日／最終更新日／掲載終了日・「応募する」・「内容が違う」の知らせ・届出番号
+// 掲載を終えた求人は「この求人は掲載を終了しました」と出す
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { EVENT_KEY, openOutside, track, useLiff } from '@/lib/useLiff';
+
+type Job = {
+  id: string;
+  company: string;
+  genre: string;
+  title: string;
+  employment_type: string;
+  description: string;
+  location: string;
+  wage: string;
+  working_hours: string;
+  holidays: string;
+  requirements: string;
+  age_condition: 'none' | 'youth_regular_upper_limit';
+  age_upper_limit: number | null;
+  age_reason: string | null;
+  apply_method: 'url' | 'email' | 'phone';
+  apply_target: string;
+  published_at: string | null;
+  content_updated_at: string | null;
+  expires_at: string | null;
+};
+
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' }) : '—';
+
+const APPLY_LABEL: Record<Job['apply_method'], string> = {
+  url: '応募する（応募ページを開く）',
+  email: '応募する（メールを書く）',
+  phone: '応募する（電話をかける）',
+};
+
+function eventIdFromSession(): string | null {
+  try {
+    return sessionStorage.getItem(EVENT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export default function JobDetailPage({ params }: { params: { id: string } }) {
+  const liff = useLiff();
+  const [job, setJob] = useState<Job | null>(null);
+  const [closed, setClosed] = useState(false);
+  const [noticeNo, setNoticeNo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const viewed = useRef(false);
+
+  // 「内容が違う」フォーム
+  const [reportOpen, setReportOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [contact, setContact] = useState('');
+  const [website, setWebsite] = useState(''); // ボット避け（画面には出さない）
+  const [sending, setSending] = useState(false);
+  const [reportResult, setReportResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/jobs/${encodeURIComponent(params.id)}`, { cache: 'no-store' })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || '求人を読み込めませんでした');
+        setNoticeNo(j.noticeNo ?? null);
+        if (j.closed) setClosed(true);
+        else setJob(j.job);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : '求人を読み込めませんでした'));
+  }, [params.id]);
+
+  // 詳細を開いた（1回だけ記録）
+  useEffect(() => {
+    if (!liff.ready || !job || viewed.current) return;
+    viewed.current = true;
+    track({ type: 'view', postingId: job.id, eventId: eventIdFromSession() }, liff.idToken);
+  }, [liff.ready, liff.idToken, job]);
+
+  const apply = () => {
+    if (!job) return;
+    track({ type: 'apply_click', postingId: job.id, eventId: eventIdFromSession() }, liff.idToken);
+    if (job.apply_method === 'url') openOutside(job.apply_target);
+    else if (job.apply_method === 'email') {
+      const subject = encodeURIComponent(`求人「${job.title}」への応募`);
+      openOutside(`mailto:${job.apply_target}?subject=${subject}`);
+    } else openOutside(`tel:${job.apply_target.replace(/[^\d+]/g, '')}`);
+  };
+
+  const sendReport = async () => {
+    if (!job || !message.trim()) return;
+    setSending(true);
+    setReportResult(null);
+    try {
+      const res = await fetch(`/api/jobs/${job.id}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(liff.idToken ? { Authorization: `Bearer ${liff.idToken}` } : {}) },
+        body: JSON.stringify({ message, contact, website }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || '送れませんでした');
+      setReportResult({ ok: true, text: '知らせてくれてありがとうございます。運営が内容を確かめます。' });
+      setMessage('');
+      setContact('');
+      setReportOpen(false);
+    } catch (e) {
+      setReportResult({ ok: false, text: e instanceof Error ? e.message : '送れませんでした' });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const rows: [string, string][] = job
+    ? [
+        ['仕事内容', job.description],
+        ['勤務地', job.location],
+        ['給与', job.wage],
+        ['勤務時間', job.working_hours],
+        ['休日', job.holidays],
+        ['応募資格', job.requirements || '特になし'],
+        [
+          '年齢',
+          job.age_condition === 'none'
+            ? '年齢不問'
+            : `${job.age_upper_limit}歳以下（${job.age_reason ?? '長期勤続によるキャリア形成を図るため、若年者を正社員で募集'}）`,
+        ],
+      ]
+    : [];
+
+  return (
+    <main className="app jobs">
+      <div className="back-row">
+        <Link href="/jobs">‹ 求人の一覧へ</Link>
+      </div>
+
+      {error && <div className="notice danger">{error}</div>}
+      {!job && !closed && !error && <p className="empty">読み込んでいます…</p>}
+
+      {closed && (
+        <div className="stack">
+          <div className="notice warn">
+            <strong>この求人は掲載を終了しました</strong>
+            ほかの求人は一覧から見られます。
+          </div>
+          <Link href="/jobs" className="btn secondary">
+            求人の一覧を見る
+          </Link>
+        </div>
+      )}
+
+      {job && (
+        <article className="stack job-detail">
+          <div>
+            <div className="job-meta">
+              <span className="badge">{job.genre}</span>
+              <span className="badge">{job.employment_type}</span>
+            </div>
+            <h1 className="job-detail-title">{job.title}</h1>
+            <div className="job-company">{job.company}</div>
+          </div>
+
+          <dl className="job-dl">
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="muted" style={{ margin: 0 }}>
+            掲載日 <span className="num">{fmtDate(job.published_at)}</span>／最終更新日 <span className="num">{fmtDate(job.content_updated_at)}</span>／掲載終了日{' '}
+            <span className="num">{fmtDate(job.expires_at)}</span>
+          </p>
+
+          <button type="button" className="btn" onClick={apply}>
+            {APPLY_LABEL[job.apply_method]}
+          </button>
+          <p className="hint" style={{ margin: 0 }}>
+            応募は{job.company}へ直接届きます（まちきっぷには届きません）。
+          </p>
+
+          <div className="report">
+            {reportResult && <div className={`notice ${reportResult.ok ? 'ok' : 'danger'}`}>{reportResult.text}</div>}
+            {!reportOpen ? (
+              <button type="button" className="linkish" onClick={() => setReportOpen(true)}>
+                この求人の内容が違うときは知らせる
+              </button>
+            ) : (
+              <div className="stack report-form">
+                <label htmlFor="report-message">どこが違いましたか</label>
+                <textarea
+                  id="report-message"
+                  rows={4}
+                  maxLength={1000}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="例：給与が実際と違った／この求人はもう募集していなかった"
+                />
+                <label htmlFor="report-contact">
+                  返事がほしいときの連絡先 <span className="muted">（任意・メールアドレスなど）</span>
+                </label>
+                <input id="report-contact" type="text" maxLength={200} value={contact} onChange={(e) => setContact(e.target.value)} />
+                <div aria-hidden style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
+                  <label htmlFor="report-website">ウェブサイト</label>
+                  <input id="report-website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+                </div>
+                <button type="button" className="btn secondary" onClick={sendReport} disabled={sending || !message.trim()}>
+                  {sending ? '送っています…' : '運営に知らせる'}
+                </button>
+                <button type="button" className="linkish" onClick={() => setReportOpen(false)}>
+                  やめる
+                </button>
+              </div>
+            )}
+          </div>
+        </article>
+      )}
+
+      <footer className="footer">
+        {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
+        <Link href="/settings">求人のお知らせの設定</Link>
+        <div>まちきっぷ｜外山企画</div>
+      </footer>
+    </main>
+  );
+}

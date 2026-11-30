@@ -15,7 +15,7 @@ export async function GET(req: Request) {
 
     const { data: events, error } = await supabase
       .from('live_events')
-      .select('id, title, venue, starts_at, price_jpy, capacity, description, presale_start, general_sale_start, cancelled_at, cancel_reason')
+      .select('id, title, venue, starts_at, price_jpy, capacity, description, presale_start, general_sale_start, cancelled_at, cancel_reason, job_delivery_enabled')
       .eq('is_published', true)
       .order('starts_at', { ascending: true });
 
