@@ -8,7 +8,7 @@ import Link from 'next/link';
 import TabBar from '@/components/TabBar';
 import { EVENT_KEY, track, useLiff } from '@/lib/useLiff';
 
-type Card = { id: string; company: string; title: string; location: string; employment_type: string };
+type Card = { id: string; imageUrl: string | null; company: string; title: string; location: string; employment_type: string };
 type Genre = { id: string; name: string; jobs: Card[] };
 
 const LEGAL_SITE = process.env.NEXT_PUBLIC_SPONSOR_SITE_URL || 'https://toyama-sponsor-hub.vercel.app';
@@ -81,7 +81,11 @@ export default function JobsPage() {
               <ul className="job-list">
                 {g.jobs.map((j) => (
                   <li key={j.id}>
-                    <Link href={`/jobs/${j.id}`} className="job-card">
+                    <Link href={`/jobs/${j.id}`} className={`job-card ${j.imageUrl ? 'has-image' : ''}`}>
+                      {j.imageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={j.imageUrl} alt="" className="job-card-image" loading="lazy" decoding="async" />
+                      )}
                       <span className="job-company">{j.company}</span>
                       <span className="job-title">{j.title}</span>
                       <span className="job-meta">

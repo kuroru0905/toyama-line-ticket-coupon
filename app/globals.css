@@ -959,3 +959,26 @@ h3 {
 a.tab {
   text-decoration: none;
 }
+
+/* 求人の画像（横長16:9） */
+.job-card.has-image {
+  padding-top: 0;
+  overflow: hidden;
+}
+.job-card-image {
+  display: block;
+  width: calc(100% + 32px);
+  margin: 0 -16px 10px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--surface);
+}
+.job-detail-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
