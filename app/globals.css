@@ -694,7 +694,13 @@ h3 {
 }
 .marquee-viewport {
   flex: 1;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain; /* 端まで動かしても、ページの戻る・進むにしない */
+  scrollbar-width: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
 }
@@ -706,16 +712,29 @@ h3 {
   margin: 0;
   padding: 0 32px 0 0;
   list-style: none;
-  animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
 }
-.marquee:hover .marquee-track,
-.marquee:focus-within .marquee-track {
-  animation-play-state: paused;
+/* 流れ方は lib/useMarqueeScroll.ts（スクロール位置を動かす）。マウスを乗せても止めない */
+.marquee-viewport::-webkit-scrollbar {
+  display: none;
 }
-@keyframes marquee-scroll {
-  to {
-    transform: translateX(-50%);
-  }
+.marquee-viewport.is-dragging {
+  cursor: grabbing;
+}
+.marquee-link {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-user-drag: none;
+}
+.marquee-viewport.is-dragging .marquee-link {
+  cursor: grabbing;
+}
+.marquee-link:focus-visible {
+  outline: 2px solid var(--brand, #1a5cff);
+  outline-offset: 4px;
 }
 .marquee-item {
   flex: none;
@@ -735,11 +754,4 @@ h3 {
   color: var(--ink-2);
   white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-  .marquee-track {
-    animation: none;
-  }
-  .marquee-viewport {
-    overflow-x: auto;
-  }
-}
+
