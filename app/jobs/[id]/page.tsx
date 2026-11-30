@@ -80,14 +80,27 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
     track({ type: 'view', postingId: job.id, eventId: eventIdFromSession() }, liff.idToken);
   }, [liff.ready, liff.idToken, job]);
 
+  // 応募先を開く。形が正しくないもの（http/https 以外のURL、宛先を足せるメールなど）は開かない
+  const applyHref = (j: Job): string | null => {
+    const t = j.apply_target.trim();
+    if (j.apply_method === 'url') return /^https?:\/\/[^\s]+$/i.test(t) ? t : null;
+    if (j.apply_method === 'email') {
+      if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(t)) return null;
+      return `mailto:${t}?subject=${encodeURIComponent(`求人「${j.title}」への応募`)}`;
+    }
+    const tel = t.replace(/[^\d+]/g, '');
+    return /^\+?\d{10,13}$/.test(tel) ? `tel:${tel}` : null;
+  };
+
   const apply = () => {
     if (!job) return;
+    const href = applyHref(job);
+    if (!href) {
+      setReportResult({ ok: false, text: '応募先の情報が正しくないため開けませんでした。お手数ですが「内容が違う」から知らせてください。' });
+      return;
+    }
     track({ type: 'apply_click', postingId: job.id, eventId: eventIdFromSession() }, liff.idToken);
-    if (job.apply_method === 'url') openOutside(job.apply_target);
-    else if (job.apply_method === 'email') {
-      const subject = encodeURIComponent(`求人「${job.title}」への応募`);
-      openOutside(`mailto:${job.apply_target}?subject=${subject}`);
-    } else openOutside(`tel:${job.apply_target.replace(/[^\d+]/g, '')}`);
+    openOutside(href);
   };
 
   const sendReport = async () => {

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { createHmac } from 'crypto';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { errorResponse, ValidationError } from '@/lib/apiError';
 import { getLineUserFromRequest } from '@/lib/lineAuth';
 import { isUuid } from '@/lib/jobs';
+import { ipHash } from '@/lib/ipHash';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -15,14 +15,6 @@ const GLOBAL_PER_HOUR = 100;
 function clean(v: unknown, max: number): string {
   const s = typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim() : '';
   return s.slice(0, max + 1);
-}
-
-// 送信元（IPアドレス）は、そのままでは保存しない（ハッシュにして回数制限にだけ使う）
-function ipHash(req: Request): string | null {
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || req.headers.get('x-real-ip') || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || '';
-  if (!ip || !key) return null;
-  return createHmac('sha256', key).update(`job-report:${ip}`).digest('hex').slice(0, 32);
 }
 
 // 「内容が違う」を知らせる（求人ページの専用フォーム）。運営が管理画面で確かめる
@@ -44,7 +36,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (!p || !p.published_at) throw new ValidationError('求人が見つかりません');
 
     const hour = new Date(Date.now() - 3600 * 1000).toISOString();
-    const hash = ipHash(req);
+    const hash = ipHash(req, 'job-report');
     if (hash) {
       const { count } = await db.from('job_posting_reports').select('id', { count: 'exact', head: true }).eq('ip_hash', hash).gt('created_at', hour);
       if ((count ?? 0) >= PER_IP_PER_HOUR) throw new ValidationError('送信が続いています。時間をおいてからお試しください');
