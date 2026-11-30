@@ -5,6 +5,7 @@
 // LINEの外で開かれても見られる
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import TabBar from '@/components/TabBar';
 import { EVENT_KEY, track, useLiff } from '@/lib/useLiff';
 
 type Card = { id: string; company: string; title: string; location: string; employment_type: string };
@@ -46,65 +47,66 @@ export default function JobsPage() {
   }, [liff.ready, liff.idToken]);
 
   return (
-    <main className="app jobs">
-      <header className="topbar">
-        <h1>求人</h1>
-        <Link href="/settings" className="topbar-link">
-          設定
-        </Link>
-      </header>
-      <div className="stack">
-        <p className="muted" style={{ margin: 0 }}>
-          登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。
-        </p>
+    <>
+      <main className="app jobs">
+        <header className="topbar">
+          <h1>求人</h1>
+          <Link href="/settings" className="topbar-link">
+            設定
+          </Link>
+        </header>
+        <div className="stack">
+          <p className="muted" style={{ margin: 0 }}>
+            登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。
+          </p>
 
-        {error && <div className="notice danger">{error}</div>}
-        {genres === null && !error && <p className="empty">読み込んでいます…</p>}
-        {genres && genres.length === 0 && <p className="empty">いま載っている求人はありません。</p>}
+          {error && <div className="notice danger">{error}</div>}
+          {genres === null && !error && <p className="empty">読み込んでいます…</p>}
+          {genres && genres.length === 0 && <p className="empty">いま載っている求人はありません。地元企業の求人が載ったら、ここにジャンルごとに並びます。</p>}
 
-        {genres && genres.length > 1 && (
-          <nav className="chips" aria-label="ジャンル">
-            {genres.map((g) => (
-              <a key={g.id} href={`#genre-${g.id}`} className="chip">
-                {g.name}
-                <span className="num">{g.jobs.length}</span>
-              </a>
-            ))}
-          </nav>
-        )}
-
-        {genres?.map((g) => (
-          <section key={g.id} id={`genre-${g.id}`} className="job-genre" aria-labelledby={`h-${g.id}`}>
-            <h2 id={`h-${g.id}`}>{g.name}</h2>
-            <ul className="job-list">
-              {g.jobs.map((j) => (
-                <li key={j.id}>
-                  <Link href={`/jobs/${j.id}`} className="job-card">
-                    <span className="job-company">{j.company}</span>
-                    <span className="job-title">{j.title}</span>
-                    <span className="job-meta">
-                      <span className="badge">{j.employment_type}</span>
-                      <span>{j.location}</span>
-                    </span>
-                  </Link>
-                </li>
+          {genres && genres.length > 1 && (
+            <nav className="chips" aria-label="ジャンル">
+              {genres.map((g) => (
+                <a key={g.id} href={`#genre-${g.id}`} className="chip">
+                  {g.name}
+                  <span className="num">{g.jobs.length}</span>
+                </a>
               ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+            </nav>
+          )}
 
-      <footer className="footer">
-        {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
-        <Link href="/">チケット・クーポンへ</Link>
-        {'　'}
-        <Link href="/settings">求人のお知らせの設定</Link>
-        {'　'}
-        <a href={`${LEGAL_SITE}/privacy`} target="_blank" rel="noopener noreferrer">
-          プライバシーポリシー
-        </a>
-        <div>まちきっぷ｜外山企画</div>
-      </footer>
-    </main>
+          {genres?.map((g) => (
+            <section key={g.id} id={`genre-${g.id}`} className="job-genre" aria-labelledby={`h-${g.id}`}>
+              <h2 id={`h-${g.id}`}>{g.name}</h2>
+              <ul className="job-list">
+                {g.jobs.map((j) => (
+                  <li key={j.id}>
+                    <Link href={`/jobs/${j.id}`} className="job-card">
+                      <span className="job-company">{j.company}</span>
+                      <span className="job-title">{j.title}</span>
+                      <span className="job-meta">
+                        <span className="badge">{j.employment_type}</span>
+                        <span>{j.location}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <footer className="footer">
+          {noticeNo && <div>特定募集情報等提供事業 届出番号：{noticeNo}</div>}
+          <Link href="/settings">求人のお知らせの設定</Link>
+          {'　'}
+          <a href={`${LEGAL_SITE}/privacy`} target="_blank" rel="noopener noreferrer">
+            プライバシーポリシー
+          </a>
+          <div>まちきっぷ｜外山企画</div>
+        </footer>
+      </main>
+      <TabBar active="jobs" />
+    </>
   );
 }
