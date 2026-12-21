@@ -2,10 +2,14 @@
 
 // 求人の詳細（LIFF）：全項目・掲載日／最終更新日／掲載終了日・「応募する」・「内容が違う」の知らせ・届出番号
 // 掲載を終えた求人は「この求人は掲載を終了しました」と出す
+// やさしい求人：上にAIの3行要約、その下に企業が書いた原文をそのまま出す
+//   読み方は「AI解説モード」（原文の難しい言葉に下線、タップで解説）と「解説なしモード」（要約と原文だけ）を切り替えられる
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import TabBar from '@/components/TabBar';
+import GlossaryText, { type GlossaryItem } from '@/components/GlossaryText';
 import { EVENT_KEY, openOutside, track, useLiff } from '@/lib/useLiff';
+import { useJobViewMode } from '@/lib/useJobViewMode';
 
 type Job = {
   id: string;
@@ -28,7 +32,12 @@ type Job = {
   published_at: string | null;
   content_updated_at: string | null;
   expires_at: string | null;
+  summary: string | null;
+  glossary: GlossaryItem[];
 };
+
+// rows のうち、企業が書いた原文の行（年齢の行はまちきっぷが作る文なので解説を付けない）
+const ORIGINAL_ROWS = 6;
 
 const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' }) : '—';
@@ -54,6 +63,7 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
   const [noticeNo, setNoticeNo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const viewed = useRef(false);
+  const view = useJobViewMode(liff.ready, liff.idToken);
 
   // 「内容が違う」フォーム
   const [reportOpen, setReportOpen] = useState(false);
@@ -145,6 +155,9 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
       ]
     : [];
 
+  // 言葉の解説があるときだけ、読み方の切り替えを出す
+  const explainable = !!job && job.glossary.length > 0;
+
   return (
     <>
       <main className="app jobs">
@@ -182,11 +195,64 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
               <div className="job-company">{job.company}</div>
             </div>
 
+            {job.summary && (
+              <section className="easy-summary" aria-labelledby="easy-summary-title">
+                <h2 id="easy-summary-title">
+                  <span className="ai-label">AIの要約</span>
+                  この求人を3行で
+                </h2>
+                <ul>
+                  {job.summary.split('\n').map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+                <p className="easy-note">AIによる要約です。正確な内容は下の原文（企業が書いた文章）で確かめてください。</p>
+              </section>
+            )}
+
+            {explainable && (
+              <div className="view-mode" role="radiogroup" aria-label="読み方">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={view.mode === 'explain'}
+                  className={view.mode === 'explain' ? 'on' : ''}
+                  disabled={view.saving}
+                  onClick={() => view.setMode('explain')}
+                >
+                  AI解説モード
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={view.mode === 'plain'}
+                  className={view.mode === 'plain' ? 'on' : ''}
+                  disabled={view.saving}
+                  onClick={() => view.setMode('plain')}
+                >
+                  解説なしモード
+                </button>
+              </div>
+            )}
+            {explainable && view.mode === 'explain' && (
+              <p className="hint" style={{ margin: 0, textAlign: 'left' }}>
+                下線の言葉をタップすると、AIの解説が出ます。
+              </p>
+            )}
+            {view.error && <div className="notice danger">{view.error}</div>}
+
+            {(job.summary || explainable) && <h2 className="job-original-title">求人の内容（企業が書いた原文）</h2>}
             <dl className="job-dl">
-              {rows.map(([k, v]) => (
+              {rows.map(([k, v], i) => (
                 <div key={k}>
                   <dt>{k}</dt>
-                  <dd>{v}</dd>
+                  <dd>
+                    {explainable && view.mode === 'explain' && i < ORIGINAL_ROWS ? (
+                      <GlossaryText text={v} glossary={job.glossary} idPrefix={`row-${i}`} />
+                    ) : (
+                      v
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

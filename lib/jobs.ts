@@ -2,6 +2,9 @@
 // ・出すのは「公開中」で掲載終了日を過ぎていない求人だけ（下書き・審査中・差し戻し・掲載終了は出さない）
 // ・公開中の求人に「変更の申請」があっても、承認されるまでは今の内容を出す（pending_changes は使わない）
 // ・応募は若者から企業へ直接。ここでは応募者の情報を預からない
+// ・AIの要約と言葉の解説は、スポンサーサイトが公開時に作って保存したものを読むだけ（ここではAIを呼ばない）
+//   元にした文章の指紋が今の内容と合うときだけ出す（内容が変わったのに古い要約が出るのを防ぐ）
+import { createHash } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type JobCard = {
@@ -11,7 +14,10 @@ export type JobCard = {
   title: string;
   location: string;
   employment_type: string;
+  summary: string | null; // AIの3行要約（改行区切り）。無ければ null
 };
+
+export type GlossaryItem = { term: string; explanation: string };
 
 export type JobDetail = JobCard & {
   genre: string;
@@ -28,6 +34,7 @@ export type JobDetail = JobCard & {
   published_at: string | null;
   content_updated_at: string | null;
   expires_at: string | null;
+  glossary: GlossaryItem[]; // 原文の中の言葉の解説（要約が無いときは空）
 };
 
 // 求人の画像（スポンサーサイトと同じ形のものだけ表示する）
@@ -37,8 +44,41 @@ function imageUrl(path: unknown): string | null {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/sponsor-logos/${path}`;
 }
 
-const PUBLIC_COLS =
-  'image_path, id, sponsor_id, genre_id, title, employment_type, description, location, wage, working_hours, holidays, requirements, age_condition, age_upper_limit, age_reason, apply_method, apply_target, published_at, content_updated_at, expires_at, status';
+const TEXT_COLS = 'title, employment_type, description, location, wage, working_hours, holidays, requirements';
+const EASY_COLS = 'easy_summary, easy_glossary, easy_source_hash';
+const PUBLIC_COLS = `image_path, id, sponsor_id, genre_id, ${TEXT_COLS}, age_condition, age_upper_limit, age_reason, apply_method, apply_target, published_at, content_updated_at, expires_at, status, ${EASY_COLS}`;
+
+// スポンサーサイトの lib/easyJob.ts の easySourceHash と同じ作り方（項目の順番も同じにすること）
+function easySourceHash(r: Record<string, unknown>): string {
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const fields = {
+    title: str(r.title),
+    employment_type: str(r.employment_type),
+    description: str(r.description),
+    location: str(r.location),
+    wage: str(r.wage),
+    working_hours: str(r.working_hours),
+    holidays: str(r.holidays),
+    requirements: str(r.requirements),
+  };
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+}
+
+// 今の内容と合う要約だけ返す。形が崩れていたら出さない
+function easyOf(r: Record<string, unknown>): { summary: string | null; glossary: GlossaryItem[] } {
+  const summary = typeof r.easy_summary === 'string' ? r.easy_summary.trim() : '';
+  if (!summary || typeof r.easy_source_hash !== 'string' || r.easy_source_hash !== easySourceHash(r)) return { summary: null, glossary: [] };
+  const lines = summary.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 3);
+  const original = [r.description, r.location, r.wage, r.working_hours, r.holidays, r.requirements].map((v) => (typeof v === 'string' ? v : '')).join('\n');
+  const glossary = (Array.isArray(r.easy_glossary) ? r.easy_glossary : [])
+    .map((g) => {
+      const x = (g ?? {}) as { term?: unknown; explanation?: unknown };
+      return { term: typeof x.term === 'string' ? x.term.trim() : '', explanation: typeof x.explanation === 'string' ? x.explanation.trim() : '' };
+    })
+    .filter((g) => g.term.length >= 2 && g.explanation && original.includes(g.term))
+    .slice(0, 20);
+  return { summary: lines.length ? lines.join('\n') : null, glossary };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -61,7 +101,7 @@ export async function listOpenJobs(db: SupabaseClient) {
     db.from('job_genres').select('id, name, sort_order').order('sort_order').order('name'),
     db
       .from('job_postings')
-      .select('id, sponsor_id, genre_id, title, location, employment_type, published_at, image_path')
+      .select(`id, sponsor_id, genre_id, ${TEXT_COLS}, published_at, image_path, easy_summary, easy_source_hash`)
       .eq('status', 'published')
       .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
       .order('published_at', { ascending: false }),
@@ -83,6 +123,7 @@ export async function listOpenJobs(db: SupabaseClient) {
           title: j.title as string,
           location: j.location as string,
           employment_type: j.employment_type as string,
+          summary: easyOf(j as Record<string, unknown>).summary,
         })),
     }))
     .filter((g) => g.jobs.length > 0);
@@ -100,6 +141,7 @@ export async function getJob(db: SupabaseClient, id: string): Promise<{ closed: 
     if (!data.published_at) return null;
     return { closed: true };
   }
+  const easy = easyOf(data as Record<string, unknown>);
   const [names, genre] = await Promise.all([
     companyNames(db, [data.sponsor_id as string]),
     db.from('job_genres').select('name').eq('id', data.genre_id).maybeSingle(),
@@ -127,6 +169,8 @@ export async function getJob(db: SupabaseClient, id: string): Promise<{ closed: 
       published_at: (data.published_at as string | null) ?? null,
       content_updated_at: (data.content_updated_at as string | null) ?? null,
       expires_at: (data.expires_at as string | null) ?? null,
+      summary: easy.summary,
+      glossary: easy.glossary,
     },
   };
 }

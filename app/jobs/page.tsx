@@ -3,12 +3,13 @@
 // 求人ページ（LIFF）：公開中の求人をジャンルごとにすべて並べる。求人が0件のジャンルは出さない
 // 求人きっぷのリンク（?e=ライブのID）から開かれたら、そのライブの案内から来たことを記録する（LINEの中でログイン済みのときだけ）
 // LINEの外で開かれても見られる
+// AIの3行要約があるカードには要約を出す（タップで詳細へ。詳細ではAIの要約と企業が書いた原文の両方を読める）
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import TabBar from '@/components/TabBar';
 import { EVENT_KEY, track, useLiff } from '@/lib/useLiff';
 
-type Card = { id: string; imageUrl: string | null; company: string; title: string; location: string; employment_type: string };
+type Card = { id: string; imageUrl: string | null; company: string; title: string; location: string; employment_type: string; summary: string | null };
 type Genre = { id: string; name: string; jobs: Card[] };
 
 const LEGAL_SITE = process.env.NEXT_PUBLIC_SPONSOR_SITE_URL || 'https://toyama-sponsor-hub.vercel.app';
@@ -57,7 +58,7 @@ export default function JobsPage() {
         </header>
         <div className="stack">
           <p className="muted" style={{ margin: 0 }}>
-            登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。
+            登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。「AIの要約」はAIが作った短いまとめです。正確な内容は、詳細ページの企業が書いた文章で確かめてください。
           </p>
 
           {error && <div className="notice danger">{error}</div>}
@@ -88,6 +89,16 @@ export default function JobsPage() {
                       )}
                       <span className="job-company">{j.company}</span>
                       <span className="job-title">{j.title}</span>
+                      {j.summary && (
+                        <span className="job-card-summary">
+                          <span className="ai-label">AIの要約</span>
+                          {j.summary.split('\n').map((line, i) => (
+                            <span key={i} className="job-card-summary-line">
+                              {line}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                       <span className="job-meta">
                         <span className="badge">{j.employment_type}</span>
                         <span>{j.location}</span>
