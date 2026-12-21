@@ -1,15 +1,18 @@
 'use client';
 
 // 設定（LIFF）：「求人のお知らせを受け取らない」の切り替え。止めた日時はサーバーで記録する
+// 求人の読み方（AI解説モード／解説なしモード）もここで選べる。LINEの外では、この端末に保存する
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLiff } from '@/lib/useLiff';
+import { useJobViewMode } from '@/lib/useJobViewMode';
 
 const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 
 export default function SettingsPage() {
   const liff = useLiff();
+  const view = useJobViewMode(liff.ready, liff.idToken);
   const [optOut, setOptOut] = useState<boolean | null>(null);
   const [optOutAt, setOptOutAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -92,6 +95,23 @@ export default function SettingsPage() {
             {optOut && optOutAt && <p className="muted">{fmt(optOutAt)} に止めました。</p>}
           </section>
         )}
+
+        <section className="setting-card" aria-labelledby="job-view-title">
+          <h2 id="job-view-title">求人の読み方</h2>
+          <p className="muted">
+            AI解説モードでは、求人の文章の中の難しい言葉（固定残業代、賞与など）に下線が付き、タップするとAIの解説が出ます。解説なしモードでは、AIの要約と企業が書いた文章だけを出します。
+          </p>
+          <div className="view-mode" role="radiogroup" aria-label="求人の読み方">
+            <button type="button" role="radio" aria-checked={view.mode === 'explain'} className={view.mode === 'explain' ? 'on' : ''} disabled={view.saving} onClick={() => view.setMode('explain')}>
+              AI解説モード
+            </button>
+            <button type="button" role="radio" aria-checked={view.mode === 'plain'} className={view.mode === 'plain' ? 'on' : ''} disabled={view.saving} onClick={() => view.setMode('plain')}>
+              解説なしモード
+            </button>
+          </div>
+          <p className="muted">{liff.idToken ? 'LINEのアカウントに保存します。' : 'この端末に保存します。'}</p>
+          {view.error && <div className="notice danger">{view.error}</div>}
+        </section>
 
         {msg && <div className={`notice ${msg.ok ? 'ok' : 'danger'}`} role="status">{msg.text}</div>}
 

@@ -982,3 +982,123 @@ a.tab {
   background: var(--paper);
   box-shadow: var(--shadow-card);
 }
+
+/* やさしい求人：AIの要約・読み方の切り替え・言葉の解説 */
+.ai-label {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+.job-card-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 2px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.job-card-summary .ai-label {
+  align-self: flex-start;
+  margin-bottom: 2px;
+}
+.job-card-summary-line::before {
+  content: '・';
+  color: var(--ink-3);
+}
+.easy-summary {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--brand-soft);
+}
+.easy-summary h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.easy-summary ul {
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+.easy-summary .ai-label {
+  background: var(--paper);
+}
+.easy-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.job-original-title {
+  margin: 8px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.view-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.view-mode button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.view-mode button.on {
+  background: var(--brand);
+  color: #fff;
+}
+.view-mode button:disabled {
+  opacity: 0.7;
+}
+.term {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.term.open {
+  background: var(--brand-soft);
+}
+.term-explain {
+  display: block;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: normal;
+}
+.term-explain strong {
+  display: block;
+  margin-bottom: 2px;
+}
+.term-explain-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
