@@ -3,11 +3,13 @@
 // 求人の詳細（LIFF）：全項目・掲載日／最終更新日／掲載終了日・「応募する」・「内容が違う」の知らせ・届出番号
 // 掲載を終えた求人は「この求人は掲載を終了しました」と出す
 // やさしい求人：上にAIの3行要約、その下に企業が書いた原文をそのまま出す
+// ききたいこと：公開済みの質問と回答、匿名の質問フォーム
 //   読み方は「AI解説モード」（原文の難しい言葉に下線、タップで解説）と「解説なしモード」（要約と原文だけ）を切り替えられる
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import TabBar from '@/components/TabBar';
 import GlossaryText, { type GlossaryItem } from '@/components/GlossaryText';
+import JobQuestions, { type PublishedQuestion } from '@/components/JobQuestions';
 import { EVENT_KEY, openOutside, track, useLiff } from '@/lib/useLiff';
 import { useJobViewMode } from '@/lib/useJobViewMode';
 
@@ -61,6 +63,7 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
   const [job, setJob] = useState<Job | null>(null);
   const [closed, setClosed] = useState(false);
   const [noticeNo, setNoticeNo] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<PublishedQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const viewed = useRef(false);
   const view = useJobViewMode(liff.ready, liff.idToken);
@@ -79,6 +82,7 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || '求人を読み込めませんでした');
         setNoticeNo(j.noticeNo ?? null);
+        setQuestions(Array.isArray(j.questions) ? j.questions : []);
         if (j.closed) setClosed(true);
         else setJob(j.job);
       })
@@ -268,6 +272,8 @@ export default function JobDetailPage({ params }: { params: { id: string } }) {
             <p className="hint" style={{ margin: 0 }}>
               応募は{job.company}へ直接届きます（まちきっぷには届きません）。
             </p>
+
+            <JobQuestions postingId={job.id} company={job.company} questions={questions} idToken={liff.idToken} />
 
             <div className="report">
               {reportResult && <div className={`notice ${reportResult.ok ? 'ok' : 'danger'}`}>{reportResult.text}</div>}

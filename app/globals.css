@@ -1102,3 +1102,67 @@ a.tab {
   font-size: 12px;
   color: var(--ink-2);
 }
+
+/* ききたいこと（匿名Q&A） */
+.qa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.qa-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qa-item {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.qa-q,
+.qa-a {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.qa-a {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.qa-q p,
+.qa-a p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.qa-q p {
+  font-weight: 600;
+}
+.qa-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.qa-mark.q {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.qa-mark.a {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.qa-form {
+  position: relative;
+}
