@@ -7,9 +7,9 @@ import { couponSponsorRule, getCouponEntitlement, entitlementMessage, hasRightFo
 export const dynamic = 'force-dynamic';
 
 // クーポンを使う（入場1回につき各店1回ずつ・ライブの3か月後まで。ルールは lib/couponEntitlement.ts）
-export async function POST(req: Request, context: { params: { id: string } }) {
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const couponId = context.params.id;
+    const couponId = (await context.params).id;
     if (!couponId) {
       return NextResponse.json({ error: 'クーポンIDが指定されていません' }, { status: 400 });
     }

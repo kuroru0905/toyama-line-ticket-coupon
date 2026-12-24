@@ -5,7 +5,7 @@
 // やさしい求人：上にAIの3行要約、その下に企業が書いた原文をそのまま出す
 // ききたいこと：公開済みの質問と回答、匿名の質問フォーム
 //   読み方は「AI解説モード」（原文の難しい言葉に下線、タップで解説）と「解説なしモード」（要約と原文だけ）を切り替えられる
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, use } from 'react';
 import Link from 'next/link';
 import TabBar from '@/components/TabBar';
 import GlossaryText, { type GlossaryItem } from '@/components/GlossaryText';
@@ -58,7 +58,8 @@ function eventIdFromSession(): string | null {
   }
 }
 
-export default function JobDetailPage({ params }: { params: { id: string } }) {
+export default function JobDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const liff = useLiff();
   const [job, setJob] = useState<Job | null>(null);
   const [closed, setClosed] = useState(false);

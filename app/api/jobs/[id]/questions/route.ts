@@ -15,7 +15,8 @@ const PER_SENDER_PER_DAY = 10;
 const GLOBAL_PER_HOUR = 200;
 
 // ききたいこと：求人に匿名で質問する。運営の確認と企業の回答のあと、求人ページに公開される
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     if (!isUuid(params.id)) throw new ValidationError('求人が見つかりません');
     const body = (await req.json().catch(() => ({}))) as { question?: unknown; website?: unknown };
