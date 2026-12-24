@@ -21,7 +21,7 @@ const PER_SOURCE_PER_HOUR = 120; // どの送信元も、1時間に数える記�
 // LINEの外で開かれたときは、LINEのユーザーIDなしで記録する（送信元はハッシュにして回数の制限にだけ使う）
 export async function POST(req: Request) {
   try {
-    const body = (await req.json().catch(() => ({}))) as { type?: unknown; postingId?: unknown; visitId?: unknown; eventId?: unknown };
+    const body = ((await req.json().catch(() => null)) ?? {}) as { type?: unknown; postingId?: unknown; visitId?: unknown; eventId?: unknown };
     const type = body.type;
     if (type !== 'open' && type !== 'view' && type !== 'apply_click') throw new ValidationError('記録の種類が正しくありません');
     const eventId = isUuid(body.eventId) ? body.eventId : null;
@@ -87,20 +87,31 @@ export async function POST(req: Request) {
 
     // 同じ人（ログインなしなら同じ送信元）の続けての記録は1回に数える
     const windowMs = type === 'view' ? VIEW_DEDUP_MS : APPLY_DEDUP_MS;
-    let dup = db
-      .from(table)
-      .select('id', { count: 'exact', head: true })
-      .match(target)
-      .eq('event_type', type)
-      .gt('created_at', new Date(Date.now() - windowMs).toISOString());
-    dup = lineUserId ? dup.eq('line_user_id', lineUserId) : dup.eq('ip_hash', hash as string).is('line_user_id', null);
-    const { count: dupCount } = await dup;
-    if ((dupCount ?? 0) > 0) return skip;
+    const since = new Date(Date.now() - windowMs).toISOString();
+    // 同じ人・同じ対象・同じ種類の、いちばん古い記録
+    const first = async (): Promise<string | null> => {
+      const q = db.from(table).select('id').match(target).eq('event_type', type).gt('created_at', since);
+      const { data, error } = await (lineUserId ? q.eq('line_user_id', lineUserId) : q.eq('ip_hash', hash as string).is('line_user_id', null))
+        .order('created_at')
+        .order('id')
+        .limit(1);
+      if (error) throw error;
+      return (data?.[0]?.id as string | undefined) ?? null;
+    };
+    if (await first()) return skip;
 
-    const { error } = await db
+    const { data: added, error } = await db
       .from(table)
-      .insert({ ...target, line_user_id: lineUserId, event_type: type, delivery_id: deliveryId, ip_hash: hash });
+      .insert({ ...target, line_user_id: lineUserId, event_type: type, delivery_id: deliveryId, ip_hash: hash })
+      .select('id')
+      .single();
     if (error) throw error;
+    // 同時に何度も送られると、上の確認をすり抜けて重なって入る。入れたあとにもう一度見て、最初の1件だけを残す
+    const kept = await first();
+    if (kept && kept !== added.id) {
+      await db.from(table).delete().eq('id', added.id);
+      return skip;
+    }
     return NextResponse.json({ ok: true, counted: true });
   } catch (err) {
     return errorResponse(err);

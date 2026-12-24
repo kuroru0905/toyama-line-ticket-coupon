@@ -1182,83 +1182,358 @@ a.tab {
   background: var(--brand);
   color: #fff;
 }
-.received-row {
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.vt-section h2,
+.vt-done summary {
+  margin: 8px 0 10px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.vt-section h2 .num,
+.vt-done summary .num {
+  margin-left: 8px;
+  color: var(--ink-2);
+  font-size: 16px;
+  font-weight: 500;
+}
+.vt-how {
+  margin: 0 0 12px;
+}
+.vt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vt-link {
+  display: block;
+  border-radius: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.vt-done summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+  font-size: 16px;
+  cursor: pointer;
+}
+.vt-done summary::before {
+  content: '›';
+  width: 12px;
+  margin-right: 8px;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.vt-done summary::-webkit-details-marker {
+  display: none;
+}
+.vt-done[open] summary::before {
+  transform: rotate(90deg);
+}
+
+/* きっぷ本体。上が券面、切り取り線の下が半券（次にすること） */
+.vt {
+  --vt-bg: var(--brand);
+  --vt-ink: #fff;
+  --vt-sub: #fff;
+  --vt-edge: var(--brand);
+  position: relative;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.vt-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 18px 18px;
+  border: 1.5px solid var(--vt-edge);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--vt-bg);
+  color: var(--vt-ink);
+}
+.vt-stub {
+  position: relative;
+  padding: 14px 18px;
+  border: 1.5px solid var(--vt-edge);
+  border-top: 2px dashed var(--line-strong);
+  border-radius: 0 0 16px 16px;
+}
+/* 左右の切り欠き */
+.vt-stub::before,
+.vt-stub::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 11px;
+  height: 18px;
+  background: var(--surface);
+}
+.vt-stub::before {
+  left: -2.5px;
+  border-radius: 0 9px 9px 0;
+}
+.vt-stub::after {
+  right: -2.5px;
+  border-radius: 9px 0 0 9px;
+}
+.vt-top {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 4px;
+}
+.vt-kind {
+  color: var(--vt-sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vt-label {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vt-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+h1.vt-title {
+  font-size: 23px;
+}
+.vt-company,
+.vt-place,
+.vt-more {
+  color: var(--vt-sub);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.vt-slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-size: 15px;
+}
+.vt-company + .vt-slot {
+  margin-top: 6px;
+}
+.vt-day {
+  font-size: 20px;
+  font-weight: 600;
+}
+.vt-next {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 16px;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
-}
-.received-row a {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  color: var(--ink);
-  text-decoration: none;
-}
-.received-title {
+  font-size: 15px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
-.received-row .linkish {
-  flex: none;
+.vt-next-label,
+.vt-next-note {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
 }
-/* 左右に切り欠きのある2段の半券。上がきっぷ、下が申込先 */
-.visit-ticket {
-  scroll-margin-top: 16px;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+.vt-chevron {
+  color: var(--brand);
+  font-size: 22px;
+  line-height: 1;
 }
-.visit-ticket-main {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 20px 20px;
-  background: var(--brand);
+/* 受け取る前：白い紙に点線のふち */
+.vt.blank {
+  --vt-bg: var(--paper);
+  --vt-ink: var(--ink);
+  --vt-sub: var(--ink-2);
+  --vt-edge: var(--line-strong);
+  box-shadow: none;
+}
+.vt.blank .vt-main,
+.vt.blank .vt-stub {
+  border-style: dashed;
+}
+.vt.blank .vt-next > span:first-child {
+  color: var(--brand);
+}
+/* 企業に連絡した：判子 */
+.vt.applied .vt-top {
+  margin-bottom: 12px;
+}
+.vt.applied .vt-label {
+  padding: 2px 10px;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  outline: 1px solid #fff;
+  outline-offset: 2px;
+  background: transparent;
+  color: #fff;
+  transform: rotate(-4deg);
+}
+.vt.off {
+  --vt-bg: #e8e8ed;
+  --vt-ink: #515154;
+  --vt-sub: #5f5f64;
+  --vt-edge: #d8d8dd;
+  box-shadow: none;
+}
+.vt.off .vt-label {
+  background: #515154;
   color: #fff;
 }
-.visit-ticket-main strong {
-  font-size: 20px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.visit-ticket-label {
-  font-size: 13px;
-  font-weight: 600;
-}
-.visit-ticket-stub {
-  position: relative;
-  padding: 20px;
-  border-top: 2px dashed var(--line-strong);
-}
-.visit-ticket-stub::before,
-.visit-ticket-stub::after {
-  content: '';
-  position: absolute;
-  top: -11px;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: var(--surface);
-}
-.visit-ticket-stub::before {
-  left: -10px;
-}
-.visit-ticket-stub::after {
-  right: -10px;
-}
-.visit-ticket-stub p {
+.vt-stub p {
   margin: 0 0 12px;
   font-size: 15px;
 }
-.visit-ticket-stub .visit-target {
-  margin: 12px 0 0;
-  font-size: 13px;
+.vt-stub p strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+.vt-stub .vt-target {
+  margin: 10px 0 0;
   color: var(--ink-2);
+  font-size: 13px;
+  text-align: center;
   overflow-wrap: anywhere;
+}
+.vt-stub .linkish {
+  display: block;
+  margin: 0 auto;
+}
+.vt-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 4px 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 12px;
+  text-align: center;
+}
+.vt-steps li {
+  position: relative;
+}
+.vt-steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: calc(50% + 18px);
+  left: calc(-50% + 18px);
+  border-top: 2px solid var(--line);
+}
+.vt-steps li.done + li::before {
+  border-color: var(--brand);
+}
+.vt-step-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 4px;
+  border: 2px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vt-steps .done .vt-step-mark {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.vt-steps [aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.vt-steps [aria-current] .vt-step-mark {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.vt-focus {
+  border-radius: 16px;
+}
+.vt-focus:focus {
+  outline: none;
+}
+.vt-focus.arrive {
+  animation: vt-arrive 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes vt-arrive {
+  from {
+    transform: translateY(28px) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-focus.arrive {
+    animation: none;
+  }
+}
+.vt-remove {
+  text-align: center;
+}
+.vt-remove .linkish {
+  color: var(--ink-2);
+}
+.vt-remove .notice {
+  text-align: left;
+}
+.vt-remove-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+/* 親指で押せる位置に、その画面でいちばん大事な操作を1つだけ置く */
+.action-bar {
+  position: fixed;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 19;
+  padding: 10px 16px;
+  background: rgba(245, 245, 247, 0.92);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+.action-bar .btn {
+  display: flex;
+  max-width: 528px;
+  margin: 0 auto;
+}
+.app.has-action {
+  padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-area-inset-bottom));
 }
