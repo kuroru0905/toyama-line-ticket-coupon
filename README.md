@@ -1,45 +1,57 @@
 # toyama-line-ticket-coupon
 
-登別ライブチケット＆クーポン（LINE LIFF）。LINE公式アカウントのリッチメニューから開き、
+「まちきっぷ」の LINE アプリ（LIFF）。公式LINEのリッチメニューから開き、次のことができる。
 
-- 🎫 ライブチケットの購入（Stripe Checkout）と入場時の消込
-- 🎁 スポンサー店舗クーポンの利用（LINEユーザーごとに1回）
+- ライブのチケットの購入と入場
+- 協賛店のクーポンの利用
+- 地元企業の求人（AIの3行要約、言葉の解説、匿名の質問）と、見学・体験の案内
 
-ができる。
+協賛の申込、マイページ、管理画面、AI の呼び出し、Stripe の通知の受け取りは [toyama-sponsor-hub](https://github.com/kuroru0905/toyama-sponsor-hub) が受け持つ。
 
 ## 仕組み
 
 - ユーザー識別：LIFF の IDトークンをサーバーで LINE の verify API に送って検証し、`sub`（LINEユーザーID）を確定する。
-- DB：Supabase `noboribetsu-o2o`
-  - `sponsor_coupons` … クーポン（スポンサー管理側が登録）
-  - `coupon_uses` … クーポン利用履歴。`(coupon_id, line_user_id)` 一意で1人1回
-  - `live_events` … 公演（価格・定員）
-  - `ticket_orders` … チケット注文。`pending → paid → used`。1人1公演1枚
-- 決済：Stripe Checkout。決済後に戻った画面で `/api/tickets/confirm` が Stripe に問い合わせて確定。Webhook でも確定（保険）。
+- DB：Supabase（toyama-sponsor-hub と共通）。構造の正本は [toyama-sponsor-hub の supabase/schema.sql](https://github.com/kuroru0905/toyama-sponsor-hub/blob/main/supabase/schema.sql)
+  - `live_events` … 公演（価格・定員・販売期間）
+  - `ticket_orders` … チケットの注文。`pending → paid → used`。取り消しは `canceled`、返金は `refunded`。1人1公演1枚
+  - `sponsor_coupons`、`coupon_uses` … クーポンと利用の記録
+  - `job_postings`、`job_questions` … 求人と質問
+  - `workplace_visits` … 見学・体験
+  - `line_user_settings` … 求人のお知らせを受け取るか、求人の読み方
+- 席：購入を始めると、データベースの関数が残りの席を数えて35分間押さえる。同時に買っても定員を超えない
+- 決済：Stripe Checkout。戻ってきた画面で `/api/tickets/confirm` が Stripe に問い合わせて確定する。画面を閉じた場合と返金は、toyama-sponsor-hub が受ける Stripe の通知で処理する
 
 ## クーポンの利用ルール（入場特典）
 
 実装は `lib/couponEntitlement.ts`。
 
 1. チケットで「入場済み」になった人だけが使える（購入だけでは使えない）
-2. 入場1回につき、好きなお店のクーポンを1枚だけ使える。1枚使うと、他のお店のクーポンも次のイベントまで使えない
-3. 別のイベントで入場すると、また1枚使える（前回と同じお店でもよい）
-4. 期限は「入場した日の翌日 23:59（日本時間）」まで
-5. 使わなかった権利は持ち越さない（いちばん新しい入場の権利だけが有効）
+2. 入場1回につき、そのライブに協賛したお店のクーポンを、各店1回ずつ使える
+3. 期限は、ライブの3か月後の同じ日の 23:59（日本時間）。同じ日がない月は月末
+4. 前のライブの権利も、期限までは使える。使える入場が複数あるときは、期限が先に来るものから使う
+5. カード会社が支払いを確認している間（異議申し立て中）のチケットでは使えない
 
-`coupon_uses.ticket_order_id` に「どの入場の権利で使ったか」を記録し、`ticket_order_id` の一意制約で1入場1枚をDBでも保証する。管理画面のイベント集計に「店舗送客」（そのイベントの入場からのクーポン利用数）を表示する。
+`coupon_uses` の `(ticket_order_id, coupon_id)` を一意にして、「1入場につき各店1回」をデータベースでも守る。
 
 ## API
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
-| GET | `/api/coupons` | 公開中クーポン（ログイン時は自分の使用状況つき） |
-| POST | `/api/coupons/[id]/use` | クーポン使用（要ログイン） |
-| GET | `/api/tickets` | 公開中の公演＋自分のチケット |
-| POST | `/api/tickets/checkout` | 購入開始。Stripe決済URLを返す（要ログイン） |
+| GET | `/api/tickets` | 公開中の公演と、自分のチケット |
+| POST | `/api/tickets/checkout` | 購入開始。Stripe の決済画面のURLを返す（要ログイン） |
 | POST | `/api/tickets/confirm` | 決済結果の確定（要ログイン） |
 | POST | `/api/tickets/[id]/use` | 入場（要ログイン） |
-| POST | `/api/stripe/webhook` | Stripe Webhook |
+| GET | `/api/coupons` | クーポンの一覧（ログイン時は、使えるかどうかと期限つき） |
+| POST | `/api/coupons/[id]/use` | クーポンを使う（要ログイン） |
+| GET | `/api/jobs`、`/api/jobs/[id]` | 公開中の求人と詳細 |
+| POST | `/api/jobs/[id]/questions` | 匿名の質問 |
+| POST | `/api/jobs/[id]/report` | 求人の問題の報告 |
+| POST | `/api/jobs/track` | 閲覧と応募ボタンの記録 |
+| GET | `/api/visits`、`/api/visits/[id]` | 見学・体験の一覧と詳細 |
+| GET、PUT | `/api/settings` | お知らせと読み方の設定（要ログイン） |
+| POST | `/api/sponsor-link` | 協賛者のLINE連携（要ログイン） |
+| GET | `/api/partners` | 協賛者のロゴの掲示 |
+| POST | `/api/stripe/webhook` | 使っていない（`STRIPE_WEBHOOK_SECRET` が無いので 404 を返す） |
 
 ログインが必要なAPIは `Authorization: Bearer <LIFF IDトークン>` を付ける。
 
@@ -52,7 +64,7 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase の service_role キー（秘密） |
 | `LINE_LOGIN_CHANNEL_ID` | LIFFアプリが属する LINEログインチャネルの「チャネルID」 |
 | `STRIPE_SECRET_KEY` | Stripe テストモードのシークレットキー `sk_test_...`（秘密） |
-| `STRIPE_WEBHOOK_SECRET` | Stripe Webhook の署名シークレット `whsec_...`（秘密・任意） |
+| `NEXT_PUBLIC_SPONSOR_SITE_URL` | 任意。toyama-sponsor-hub のURL |
 | `NEXT_PUBLIC_APP_URL` | 任意。決済後の戻り先。未設定ならリクエストのドメイン |
 
 変更後は Redeploy が必要。
@@ -60,10 +72,7 @@
 ## Stripe（テストモード）
 
 1. ダッシュボード右上を「テストモード」にして、開発者 → APIキー から `sk_test_...` を取得。
-2. Webhook：開発者 → Webhook → エンドポイント追加
-   - URL：`https://<本番ドメイン>/api/stripe/webhook`
-   - イベント：`checkout.session.completed`、`checkout.session.async_payment_succeeded`
-   - 署名シークレット `whsec_...` を `STRIPE_WEBHOOK_SECRET` に設定。
+2. 通知（Webhook）は toyama-sponsor-hub だけに設定する。
 3. テストカード：`4242 4242 4242 4242`、有効期限は未来の日付、CVCは任意の3桁。
 
 ## LINE公式アカウントからの配信
@@ -72,6 +81,7 @@
 2. LINE Official Account Manager → リッチメニュー：
    - 「チケット」ボタン → リンク `https://liff.line.me/<LIFF ID>?tab=tickets`
    - 「クーポン」ボタン → リンク `https://liff.line.me/<LIFF ID>?tab=coupons`
+   - （任意）「求人」ボタン → リンク `https://liff.line.me/<LIFF ID>/jobs`
 3. 友だちへの告知は Official Account Manager のメッセージ配信で同じ LIFF URL を送る。
 
 ## 管理画面
@@ -95,9 +105,21 @@
 - 先行販売（presale_start〜general_sale_start）は、マイページで「LINEと連携する」を済ませた有効なスポンサーのみ購入可
 - 先行・一般の開始時刻が未設定なら、公開と同時に一般販売
 - 入場ボタンは「開演3時間前〜開演日の23:59（日本時間）」だけ有効
-- 解約・未払いのスポンサーのクーポンは一覧から外れ、使用もできない
+- 入場前に見本として出すクーポンは、協賛中のスポンサーのものだけ
 
 ## スポンサーLINE連携（/link）
 
 スポンサーマイページで発行した10分有効の連携コード付きURL（`https://liff.line.me/<LIFF_ID>/link?token=...`）を開くと、
 `sponsor_line_links` にLINEアカウントが紐付きます。
+
+## 自動テスト
+
+購入（同時購入と定員を含む）、入場、クーポン、求人の表示を確かめる。LINE と Stripe は模擬で、本番にはつながらない。
+
+GitHub では、プルリクエストのたびに自動で動く。手元で動かすときは、Linux（Windows は WSL）、Postgres、`psql` が要る。
+データベースの構造は toyama-sponsor-hub のものを使うので、隣のフォルダに置いておく。
+
+```bash
+npm ci
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres npm test
+```
