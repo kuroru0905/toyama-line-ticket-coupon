@@ -478,7 +478,10 @@ export default function HomePage() {
     });
     if (list.length === 0) return <p className="empty">いま販売しているライブはありません。決まったら公式LINEでお知らせします。</p>;
     return list.map((ev) => {
-      const ticket = tickets.find((t) => t.event_id === ev.id);
+      // 返金済みのチケットは、公演中止のお知らせにだけ使う（中止でなければ、また購入できる状態に戻す）
+      const mine = tickets.filter((t) => t.event_id === ev.id);
+      const refundedTicket = mine.find((t) => t.status === 'refunded');
+      const ticket = mine.find((t) => t.status !== 'refunded') ?? (ev.sale_state === 'cancelled' ? refundedTicket : undefined);
       const used = ticket?.status === 'used';
       const cancelled = ev.sale_state === 'cancelled';
       return (
@@ -524,6 +527,9 @@ export default function HomePage() {
           <div className="perf" />
           <div className="stub">
             {cancelled && ticket && cancelNotice(ev, ticket)}
+            {!ticket && !cancelled && refundedTicket && (
+              <p className="muted" style={{ margin: 0, textAlign: 'center' }}>前に購入したチケットは返金済みのため、使えません。</p>
+            )}
             {!ticket && renderBuyArea(ev)}
             {!cancelled && ticket && !used && renderEntryArea(ev, ticket)}
             {!cancelled && ticket && used && (

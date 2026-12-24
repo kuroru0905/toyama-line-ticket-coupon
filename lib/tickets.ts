@@ -13,33 +13,16 @@ export async function markOrderPaidFromSession(
     return { ok: false, orderId, reason: '支払いが完了していません' };
   }
 
-  const { data, error } = await supabase
-    .from('ticket_orders')
-    .update({ status: 'paid', paid_at: new Date().toISOString() })
-    .eq('id', orderId)
-    .eq('stripe_session_id', session.id)
-    .eq('status', 'pending')
-    .select('id')
-    .maybeSingle();
-
-  if (error) {
-    // 23505 = 一意制約違反（同じ公演を既に支払済み）
-    if (error.code === '23505') {
-      return { ok: false, orderId, reason: 'この公演のチケットはすでにお持ちです' };
-    }
-    throw new Error(error.message);
-  }
-
-  if (data) return { ok: true, orderId };
-
-  // すでに paid / used に更新済みなら成功扱い
-  const { data: existing } = await supabase
-    .from('ticket_orders')
-    .select('status')
-    .eq('id', orderId)
-    .maybeSingle();
-  if (existing && (existing.status === 'paid' || existing.status === 'used')) {
-    return { ok: true, orderId };
-  }
-  return { ok: false, orderId, reason: '注文が見つかりません' };
+  // 定員・二重購入の確認と確定は、DBの中でまとめて行う
+  const { data, error } = await supabase.rpc('machikippu_confirm_ticket', { p_order: orderId, p_session: session.id });
+  if (error) throw error;
+  if (data === 'paid') return { ok: true, orderId };
+  return { ok: false, orderId, reason: CONFIRM_MESSAGE[data as string] ?? '注文が見つかりません' };
 }
+
+// 確定できなかったときの案内。お金の返金は、外山企画サイト側のWebhookがまとめて行う（返金が二重にならないように）
+const CONFIRM_MESSAGE: Record<string, string> = {
+  duplicate: 'この公演のチケットはすでにお持ちです。2回目のお支払いは全額返金します',
+  sold_out: '申し訳ありません。お支払いの間に満席になりました。お支払いは全額返金します',
+  canceled: 'この注文は取り消されています。お支払い済みの場合は全額返金します',
+};

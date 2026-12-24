@@ -2,20 +2,26 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin';
 import { requireLineUser } from '../../../../lib/lineAuth';
 import { createCheckoutSession } from '../../../../lib/stripe';
-import { errorResponse } from '../../../../lib/apiError';
+import { errorResponse, ValidationError } from '../../../../lib/apiError';
+import { isUuid } from '../../../../lib/jobs';
 import { getSaleState, formatJst } from '../../../../lib/eventWindows';
 import { isActiveSponsorLineUser } from '../../../../lib/sponsorLink';
 
 export const dynamic = 'force-dynamic';
+
+// 席を押さえられなかったときの案内
+const RESERVE_MESSAGE: Record<string, string> = {
+  owned: 'この公演のチケットはすでにお持ちです',
+  sold_out: '完売しました',
+  held: '残りの席は、ほかの方が購入手続き中です。30分ほどで空くことがあるので、時間をおいてもう一度お試しください',
+};
 
 // チケット購入：注文(pending)を作り、Stripe Checkout の決済ページURLを返す
 export async function POST(req: Request) {
   try {
     const user = await requireLineUser(req);
     const body = (await req.json().catch(() => ({}))) as { eventId?: string };
-    if (!body.eventId) {
-      return NextResponse.json({ error: '公演IDが指定されていません' }, { status: 400 });
-    }
+    if (!isUuid(body.eventId)) throw new ValidationError('公演IDが指定されていません');
 
     const supabase = getSupabaseAdmin();
 
@@ -25,9 +31,7 @@ export async function POST(req: Request) {
       .eq('id', body.eventId)
       .eq('is_published', true)
       .maybeSingle();
-    if (eventError) {
-      return NextResponse.json({ error: eventError.message }, { status: 500 });
-    }
+    if (eventError) throw eventError;
     if (!event) {
       return NextResponse.json({ error: 'この公演は販売していません' }, { status: 404 });
     }
@@ -61,63 +65,33 @@ export async function POST(req: Request) {
       }
     }
 
-    // すでに購入済みか
-    const { data: owned } = await supabase
-      .from('ticket_orders')
-      .select('id')
-      .eq('event_id', event.id)
-      .eq('line_user_id', user.userId)
-      .in('status', ['paid', 'used'])
-      .limit(1);
-    if (owned && owned.length > 0) {
-      return NextResponse.json({ error: 'この公演のチケットはすでにお持ちです' }, { status: 409 });
-    }
-
-    // 残席チェック（支払済み・使用済みの枚数で判定）
-    if (event.capacity) {
-      const { count, error: countError } = await supabase
-        .from('ticket_orders')
-        .select('id', { count: 'exact', head: true })
-        .eq('event_id', event.id)
-        .in('status', ['paid', 'used']);
-      if (countError) {
-        return NextResponse.json({ error: countError.message }, { status: 500 });
-      }
-      if ((count ?? 0) >= event.capacity) {
-        return NextResponse.json({ error: '完売しました' }, { status: 409 });
-      }
-    }
-
-    const { data: order, error: orderError } = await supabase
-      .from('ticket_orders')
-      .insert({
-        event_id: event.id,
-        line_user_id: user.userId,
-        display_name: user.displayName,
-        status: 'pending',
-        amount_jpy: event.price_jpy,
-      })
-      .select('id')
+    // 席の仮押さえ：DBの中で1人ずつ順番に残席を数えてから注文(pending)を作る（同時に買っても定員を超えない）
+    const { data: reserved, error: reserveError } = await supabase
+      .rpc('machikippu_reserve_ticket', { p_event: event.id, p_line_user: user.userId, p_display_name: user.displayName })
       .single();
-    if (orderError) {
-      return NextResponse.json({ error: orderError.message }, { status: 500 });
+    if (reserveError) throw reserveError;
+    const { result, order_id: orderId } = reserved as { result: string; order_id: string | null };
+    if (result !== 'ok' || !orderId) {
+      return NextResponse.json({ error: RESERVE_MESSAGE[result] ?? 'この公演は販売していません' }, { status: 409 });
     }
 
     const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin;
-    const session = await createCheckoutSession({
-      orderId: order.id,
-      eventTitle: event.title,
-      amountJpy: event.price_jpy,
-      successUrl: `${origin}/?tab=tickets&session_id={CHECKOUT_SESSION_ID}`,
-      cancelUrl: `${origin}/?tab=tickets&canceled=1`,
-    });
-
-    await supabase
-      .from('ticket_orders')
-      .update({ stripe_session_id: session.id })
-      .eq('id', order.id);
-
-    return NextResponse.json({ url: session.url });
+    try {
+      const session = await createCheckoutSession({
+        orderId,
+        eventTitle: event.title,
+        amountJpy: event.price_jpy,
+        successUrl: `${origin}/?tab=tickets&session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${origin}/?tab=tickets&canceled=1`,
+      });
+      const { error: saveError } = await supabase.from('ticket_orders').update({ stripe_session_id: session.id }).eq('id', orderId);
+      if (saveError) throw saveError;
+      return NextResponse.json({ url: session.url });
+    } catch (err) {
+      // 決済画面を作れなかったら、押さえた席をすぐ戻す
+      await supabase.from('ticket_orders').update({ status: 'canceled' }).eq('id', orderId).eq('status', 'pending');
+      throw err;
+    }
   } catch (err) {
     return errorResponse(err);
   }

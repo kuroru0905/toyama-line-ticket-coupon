@@ -59,6 +59,7 @@ export async function getCouponEntitlement(supabase: SupabaseClient, lineUserId:
     .eq('line_user_id', lineUserId)
     .eq('status', 'used')
     .not('used_at', 'is', null)
+    .is('disputed_at', null) // カード会社が支払いを確認中のチケットでは使えない
     .order('used_at', { ascending: false })
     .limit(50);
   if (error) throw new Error(error.message);
