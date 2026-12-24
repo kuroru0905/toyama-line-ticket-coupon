@@ -17,6 +17,7 @@ export function errorResponse(err: unknown) {
   if (err instanceof ValidationError) {
     return NextResponse.json({ error: err.message }, { status: 400 });
   }
-  const message = err instanceof Error ? err.message : 'サーバーエラーが発生しました';
-  return NextResponse.json({ error: message }, { status: 500 });
+  // 予期しないエラーの中身（DBや環境変数の名前など）は画面に出さず、サーバーの記録にだけ残す
+  console.error('api error:', err);
+  return NextResponse.json({ error: 'サーバーエラーが発生しました。少し待ってから、もう一度お試しください' }, { status: 500 });
 }

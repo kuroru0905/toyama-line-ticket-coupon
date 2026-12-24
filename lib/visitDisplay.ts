@@ -34,9 +34,20 @@ export function fmtSlotTime(s: Slot): string {
 
 const KEY = 'machikippu-received-visits';
 
+// 端末の控えが壊れていても画面が落ちないよう、形を全部確かめる
+const TEXT_KEYS = ['id', 'company', 'kind', 'title', 'place', 'description', 'capacityNote', 'belongings', 'transportNote', 'safetyNote', 'applyTarget'] as const;
+const isIso = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 function isVisit(v: unknown): v is Visit {
-  const o = v as Visit | null;
-  return !!o && typeof o.id === 'string' && Array.isArray(o.slots) && o.slots.length > 0 && typeof o.applyDeadline === 'string' && typeof o.applyTarget === 'string';
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    TEXT_KEYS.every((k) => typeof o[k] === 'string') &&
+    ['url', 'email', 'phone'].includes(o.applyMethod as string) &&
+    isIso(o.applyDeadline) &&
+    Array.isArray(o.slots) &&
+    o.slots.length > 0 &&
+    o.slots.every((s) => isIso(s?.start) && isIso(s?.end))
+  );
 }
 
 export function receivedVisits(): ReceivedVisit[] {
@@ -45,7 +56,14 @@ export function receivedVisits(): ReceivedVisit[] {
     if (!Array.isArray(list)) return [];
     return list
       .filter((v): v is ReceivedVisit => !!v && typeof v.id === 'string' && typeof v.title === 'string' && typeof v.company === 'string')
-      .map((v) => (isVisit(v.visit) ? v : { ...v, visit: undefined }));
+      .map((v) => ({
+        id: v.id,
+        title: v.title,
+        company: v.company,
+        visit: isVisit(v.visit) ? v.visit : undefined,
+        openedAt: isIso(v.openedAt) ? v.openedAt : undefined,
+        appliedAt: isIso(v.appliedAt) ? v.appliedAt : undefined,
+      }));
   } catch {
     return [];
   }
