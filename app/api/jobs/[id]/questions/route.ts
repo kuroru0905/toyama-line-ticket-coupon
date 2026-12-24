@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import { errorResponse, ValidationError } from '@/lib/apiError';
 import { getLineUserFromRequest } from '@/lib/lineAuth';
 import { isOpen, isUuid } from '@/lib/jobs';
+import { hitRateLimit } from '@/lib/rateLimit';
 import { cleanQuestion, questionSenderHash, QUESTION_MAX, QUESTION_MIN } from '@/lib/jobQuestions';
 
 export const dynamic = 'force-dynamic';
@@ -39,19 +40,14 @@ export async function POST(req: Request, props: { params: Promise<{ id: string }
     }
     const sender = questionSenderHash(req, lineUserId);
 
-    const now = Date.now();
-    const hour = new Date(now - 3600 * 1000).toISOString();
-    const day = new Date(now - 24 * 3600 * 1000).toISOString();
+    // 数えて記録するまでをDBの中で1件ずつ行う（同時に送っても上限を超えない）
     if (sender) {
-      const [h, d] = await Promise.all([
-        db.from('job_questions').select('id', { count: 'exact', head: true }).eq('sender_hash', sender).gt('created_at', hour),
-        db.from('job_questions').select('id', { count: 'exact', head: true }).eq('sender_hash', sender).gt('created_at', day),
-      ]);
-      if ((h.count ?? 0) >= PER_SENDER_PER_HOUR || (d.count ?? 0) >= PER_SENDER_PER_DAY)
-        throw new ValidationError('質問が続いています。時間をおいてからお試しください');
+      const ok =
+        (await hitRateLimit(db, `question:hour:${sender}`, PER_SENDER_PER_HOUR, 3600)) &&
+        (await hitRateLimit(db, `question:day:${sender}`, PER_SENDER_PER_DAY, 24 * 3600));
+      if (!ok) throw new ValidationError('質問が続いています。時間をおいてからお試しください');
     }
-    const { count: all } = await db.from('job_questions').select('id', { count: 'exact', head: true }).gt('created_at', hour);
-    if ((all ?? 0) >= GLOBAL_PER_HOUR) throw new ValidationError('ただいま混み合っています。時間をおいてからお試しください');
+    if (!(await hitRateLimit(db, 'question:all', GLOBAL_PER_HOUR, 3600))) throw new ValidationError('ただいま混み合っています。時間をおいてからお試しください');
 
     const { error } = await db.from('job_questions').insert({ posting_id: p.id, question, sender_hash: sender, status: 'question_review' });
     if (error) throw error;

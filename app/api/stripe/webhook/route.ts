@@ -32,8 +32,8 @@ export async function POST(req: Request) {
       const supabase = getSupabaseAdmin();
       await markOrderPaidFromSession(supabase, event.data.object);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'error';
-      return NextResponse.json({ error: message }, { status: 500 });
+      console.error('Stripe webhook error:', err);
+      return NextResponse.json({ error: 'サーバーエラーが発生しました' }, { status: 500 });
     }
   }
 

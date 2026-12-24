@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '../../../../../lib/supabaseAdmin';
 import { requireLineUser } from '../../../../../lib/lineAuth';
 import { errorResponse } from '../../../../../lib/apiError';
+import { isUuid } from '../../../../../lib/jobs';
 import { getEntryState, getEntryWindow, formatJst } from '../../../../../lib/eventWindows';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const orderId = (await context.params).id;
-    if (!orderId) {
+    if (!isUuid(orderId)) {
       return NextResponse.json({ error: 'チケットIDが指定されていません' }, { status: 400 });
     }
 
@@ -19,13 +20,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     const { data: order, error: orderError } = await supabase
       .from('ticket_orders')
-      .select('id, status, live_events(starts_at, cancelled_at)')
+      .select('id, status, disputed_at, live_events(starts_at, cancelled_at)')
       .eq('id', orderId)
       .eq('line_user_id', user.userId)
       .maybeSingle();
-    if (orderError) {
-      return NextResponse.json({ error: orderError.message }, { status: 500 });
-    }
+    if (orderError) throw orderError;
     const ev = order?.live_events as
       | { starts_at: string; cancelled_at: string | null }
       | { starts_at: string; cancelled_at: string | null }[]
@@ -38,6 +37,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     }
     if (!order || !startsAt) {
       return NextResponse.json({ error: 'このチケットは利用できません' }, { status: 404 });
+    }
+    if (order.disputed_at) {
+      return NextResponse.json({ error: 'カード会社でお支払いを確認中のため、このチケットは使えません。運営にお問い合わせください' }, { status: 409 });
     }
     if (order.status === 'paid') {
       const state = getEntryState(startsAt);
@@ -59,12 +61,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       .eq('id', orderId)
       .eq('line_user_id', user.userId)
       .eq('status', 'paid')
+      .is('disputed_at', null)
       .select('id, event_id, status, amount_jpy, paid_at, used_at')
       .maybeSingle();
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
+    if (error) throw error;
     if (!updated) {
       return NextResponse.json(
         { error: 'このチケットはすでに使用済みか、利用できません' },
