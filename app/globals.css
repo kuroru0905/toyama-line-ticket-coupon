@@ -1166,3 +1166,99 @@ a.tab {
 .qa-form {
   position: relative;
 }
+
+/* 見学きっぷ */
+.view-mode a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.view-mode a.on {
+  background: var(--brand);
+  color: #fff;
+}
+.received-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.received-row a {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.received-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.received-row .linkish {
+  flex: none;
+}
+/* 左右に切り欠きのある2段の半券。上がきっぷ、下が申込先 */
+.visit-ticket {
+  scroll-margin-top: 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.visit-ticket-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px 20px;
+  background: var(--brand);
+  color: #fff;
+}
+.visit-ticket-main strong {
+  font-size: 20px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.visit-ticket-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.visit-ticket-stub {
+  position: relative;
+  padding: 20px;
+  border-top: 2px dashed var(--line-strong);
+}
+.visit-ticket-stub::before,
+.visit-ticket-stub::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--surface);
+}
+.visit-ticket-stub::before {
+  left: -10px;
+}
+.visit-ticket-stub::after {
+  right: -10px;
+}
+.visit-ticket-stub p {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.visit-ticket-stub .visit-target {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}

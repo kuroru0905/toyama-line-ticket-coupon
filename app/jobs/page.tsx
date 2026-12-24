@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import TabBar from '@/components/TabBar';
+import JobsSwitch from '@/components/JobsSwitch';
 import { EVENT_KEY, track, useLiff } from '@/lib/useLiff';
 
 type Card = { id: string; imageUrl: string | null; company: string; title: string; location: string; employment_type: string; summary: string | null };
@@ -57,6 +58,7 @@ export default function JobsPage() {
           </Link>
         </header>
         <div className="stack">
+          <JobsSwitch active="jobs" />
           <p className="muted" style={{ margin: 0 }}>
             登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。「AIの要約」はAIが作った短いまとめです。正確な内容は、詳細ページの企業が書いた文章で確かめてください。
           </p>
