@@ -11,7 +11,7 @@ const latin = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-lat
 export const metadata: Metadata = {
   title: 'まちきっぷ｜外山企画',
   description:
-    'まちきっぷ：若者と地元企業をつなぐ登別のライブ。チケットを買って入場すると、スポンサーのお店や企業のクーポンが各店1回ずつ使えます。',
+    'まちきっぷは、登別の会社・お店・イベントに会いに行くためのきっぷです。求人を3行で読んで匿名で質問し、ライブのチケットを買い、入場すると協賛するお店のクーポンが使えます。',
 };
 
 export const viewport: Viewport = {

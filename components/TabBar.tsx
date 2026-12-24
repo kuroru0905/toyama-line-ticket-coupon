@@ -1,7 +1,7 @@
 'use client';
 
-// 画面下のタブ：チケット／クーポン／求人
-// チケット・クーポンはトップ画面の中で切り替え（onSelect）、求人は /jobs ページへ移る
+// 画面下のタブ：イベント／お店／しごと（3つのきっぷを同じ大きさで並べる。名前は仮）
+// イベント（チケット）・お店（クーポン）はトップ画面の中で切り替え（onSelect）、しごとは /jobs ページへ移る
 import React from 'react';
 import Link from 'next/link';
 
@@ -67,9 +67,9 @@ export default function TabBar({ active, onSelect, couponDot }: Props) {
   return (
     <nav className="tabbar" aria-label="画面の切り替え">
       <div className="tabbar-inner" role="tablist">
-        {item('tickets', 'チケット', <TicketIcon />, '/')}
-        {item('coupons', 'クーポン', <CouponIcon />, '/?tab=coupons', couponDot)}
-        {item('jobs', '求人', <JobIcon />, '/jobs')}
+        {item('tickets', 'イベント', <TicketIcon />, '/')}
+        {item('coupons', 'お店', <CouponIcon />, '/?tab=coupons', couponDot)}
+        {item('jobs', 'しごと', <JobIcon />, '/jobs')}
       </div>
     </nav>
   );

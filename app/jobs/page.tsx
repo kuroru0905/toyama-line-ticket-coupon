@@ -52,7 +52,7 @@ export default function JobsPage() {
     <>
       <main className="app jobs">
         <header className="topbar">
-          <h1>求人</h1>
+          <h1>しごときっぷ</h1>
           <Link href="/settings" className="topbar-link">
             設定
           </Link>
@@ -60,7 +60,10 @@ export default function JobsPage() {
         <div className="stack">
           <JobsSwitch active="jobs" />
           <p className="muted" style={{ margin: 0 }}>
-            登別の企業の求人をまとめました。気になる求人があれば、詳しく見て「応募する」から企業へ直接連絡してください。応募の内容はまちきっぷには届きません。「AIの要約」はAIが作った短いまとめです。正確な内容は、詳細ページの企業が書いた文章で確かめてください。
+            登別の会社を、応募する前に知るためのきっぷです。気になることは、名前を出さずに質問できます。
+          </p>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            応募は「応募する」から企業へ直接連絡します。応募の内容はまちきっぷには届きません。「AIの要約」はAIが作った短いまとめです。正確な内容は、詳細ページの企業が書いた文章で確かめてください。
           </p>
 
           {error && <div className="notice danger">{error}</div>}

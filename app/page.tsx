@@ -688,7 +688,7 @@ export default function HomePage() {
         <header className="topbar">
           <h1>
             <span className="mark" aria-hidden />
-            {tab === 'tickets' ? 'チケット' : 'クーポン'}
+            {tab === 'tickets' ? 'イベントきっぷ' : 'お店きっぷ'}
           </h1>
           <span className="topbar-right">
             {displayName && <span className="who">{displayName} さん</span>}
@@ -722,9 +722,14 @@ export default function HomePage() {
                   入場特典のクーポンを選ぶ
                 </button>
               )}
+              <p className="muted" style={{ margin: 0 }}>
+                {tab === 'tickets'
+                  ? '登別のライブのチケットです。ここで買って、当日はスマホを見せて入場します。'
+                  : 'ライブに入場した人が、協賛するお店で使えるクーポンです。'}
+              </p>
               {tab === 'tickets' ? renderTickets() : renderCoupons()}
               <p className="muted" style={{ textAlign: 'center', margin: 0, fontSize: 12 }}>
-                左右にスワイプしても、チケットとクーポンを切り替えられます
+                左右にスワイプしても、イベントとお店を切り替えられます
               </p>
             </div>
           )}
