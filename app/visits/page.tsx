@@ -123,7 +123,7 @@ export default function VisitsPage() {
     <>
       <main className="app jobs">
         <header className="topbar">
-          <h1>見学・体験</h1>
+          <h1>しごときっぷ</h1>
           <Link href="/settings" className="topbar-link">
             設定
           </Link>
