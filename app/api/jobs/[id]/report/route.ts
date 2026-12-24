@@ -18,7 +18,8 @@ function clean(v: unknown, max: number): string {
 }
 
 // 「内容が違う」を知らせる（求人ページの専用フォーム）。運営が管理画面で確かめる
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     if (!isUuid(params.id)) throw new ValidationError('求人が見つかりません');
     const body = (await req.json().catch(() => ({}))) as { message?: unknown; contact?: unknown; website?: unknown };

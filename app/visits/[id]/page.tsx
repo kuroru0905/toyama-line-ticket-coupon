@@ -4,7 +4,7 @@
 // ・受け取る前は白いきっぷ、受け取ると青いきっぷに変わり、次にすることが1つだけ出る
 // ・受け取ったこと・連絡したことはこの端末にだけ残す。名前や連絡先は聞かない
 // ・申し込みの連絡は、若者のメール・電話・ブラウザから企業へ直接行く
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, use } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import TabBar from '@/components/TabBar';
@@ -66,7 +66,8 @@ function Steps({ current }: { current: 1 | 2 }) {
   );
 }
 
-export default function VisitDetailPage({ params }: { params: { id: string } }) {
+export default function VisitDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = use(props.params);
   const liff = useLiff();
   const router = useRouter();
   const [live, setLive] = useState<Visit | null>(null); // 受付中のときの、いまの内容

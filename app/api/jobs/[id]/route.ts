@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 
 // 求人の詳細。掲載を終えた求人は { closed: true }（「この求人は掲載を終了しました」と出す）
 // 公開済みの「ききたいこと」（質問と回答）も一緒に返す
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const db = getSupabaseAdmin();
     const [r, no] = await Promise.all([getJob(db, params.id), noticeNo(db)]);

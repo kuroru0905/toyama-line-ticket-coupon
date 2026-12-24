@@ -7,9 +7,9 @@ import { getEntryState, getEntryWindow, formatJst } from '../../../../../lib/eve
 export const dynamic = 'force-dynamic';
 
 // 入場時にチケットを使用済みにする（本人の支払済みチケットのみ／開演3時間前〜開演日の23:59）
-export async function POST(req: Request, context: { params: { id: string } }) {
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const orderId = context.params.id;
+    const orderId = (await context.params).id;
     if (!orderId) {
       return NextResponse.json({ error: 'チケットIDが指定されていません' }, { status: 400 });
     }
