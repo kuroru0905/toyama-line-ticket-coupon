@@ -724,7 +724,7 @@ export default function HomePage() {
               )}
               <p className="muted" style={{ margin: 0 }}>
                 {tab === 'tickets'
-                  ? '登別のライブのチケットです。ここで買って、当日はスマホを見せて入場します。'
+                  ? 'ライブのチケットです。ここで買って、当日はスマホを見せて入場します。'
                   : 'ライブに入場した人が、協賛するお店で使えるクーポンです。'}
               </p>
               {tab === 'tickets' ? renderTickets() : renderCoupons()}
